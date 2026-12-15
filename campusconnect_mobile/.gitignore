@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+# Vercel CLI local metadata and environment
+.vercel/
+.env.local
