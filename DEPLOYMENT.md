@@ -55,7 +55,30 @@ CORS_ALLOWED_ORIGINS=https://campusconnect-web.example.com
 
 Generate the key once with `php artisan key:generate --show` from an installed Laravel checkout. Paste the output directly into Railway's secret variable field and keep it across deployments. Leave `DB_URL` unset when using the individual MySQL references. Use Vercel's stable production origin for `CORS_ALLOWED_ORIGINS`, including scheme and without a trailing slash or path. Separate multiple approved origins with commas. Save any origin update and redeploy Laravel before testing sign-in. Bearer tokens travel in `Authorization`, with CORS credential mode disabled. Sanctum SPA cookies and `SANCTUM_STATEFUL_DOMAINS` are unnecessary for this client.
 
-4. Deploy the approved revision. The Docker build runs Composer with production dependencies and checks platform requirements, then builds Vite assets with `npm ci --include=dev` and `npm run build`. Apache serves `public/` on `0.0.0.0:$PORT` and passes the Authorization header to PHP. Railway terminates TLS at its public edge. Apache uses the forwarded scheme to keep generated API links on HTTPS. [Railway edge request headers](https://docs.railway.com/networking/public-networking/specs-and-limits) Runtime directories under `storage/` and `bootstrap/cache/` are writable by Apache's worker user. The application uses MySQL for sessions and cache and sends logs to stderr.
+### Allow Flutter Web running on localhost to call Railway
+
+On the **Laravel API service** in Railway, set these values for the current Flutter Web development session.
+
+```dotenv
+APP_ENV=production
+CORS_ALLOWED_ORIGINS=http://localhost:63770
+```
+
+The origin must match the browser address exactly, including the port and scheme. Use the Flutter Web origin without a trailing slash or path. To keep that port across runs, start Flutter with `flutter run -d chrome --web-port=63770 --dart-define=BASE_URL=https://campusconnect-production-1308f3c0.up.railway.app/api/v1`. When Vercel is available, add its exact HTTPS origin to the comma-separated list. Keep the localhost entry only while developers need it. Native Flutter clients send bearer tokens without relying on browser CORS.
+
+Apply the Railway variable changes and redeploy the approved revision. The Docker build and startup script leave Laravel configuration uncached. If a custom deployment caches configuration, clear the existing cache with `php artisan config:clear` in the running container using the current service variables. If caching is enabled in that workflow, rebuild it with `php artisan config:cache` after the variables are available. For local `.env` edits, run `php artisan config:clear` if configuration was previously cached. [Laravel configuration caching](https://laravel.com/docs/11.x/configuration#configuration-caching)
+
+Run the preflight against the active Railway deployment after applying the change.
+
+```powershell
+curl.exe -i -X OPTIONS "https://campusconnect-production-1308f3c0.up.railway.app/api/v1/auth/register" -H "Origin: http://localhost:63770" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type,authorization"
+```
+
+Expect HTTP 204 with `Access-Control-Allow-Origin: http://localhost:63770`, `POST` in `Access-Control-Allow-Methods`, and both requested headers in `Access-Control-Allow-Headers`. A 204 without the matching allow-origin header still fails in Chrome.
+
+### Deploy the approved revision
+
+The Docker build runs Composer with production dependencies and checks platform requirements, then builds Vite assets with `npm ci --include=dev` and `npm run build`. Apache serves `public/` on `0.0.0.0:$PORT` and passes the Authorization header to PHP. Railway terminates TLS at its public edge. Apache uses the forwarded scheme to keep generated API links on HTTPS. [Railway edge request headers](https://docs.railway.com/networking/public-networking/specs-and-limits) Runtime directories under `storage/` and `bootstrap/cache/` are writable by Apache's worker user. The application uses MySQL for sessions and cache and sends logs to stderr.
 
 ## 3. Database migrations and smoke tests
 
