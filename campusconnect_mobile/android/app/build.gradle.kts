@@ -1,10 +1,33 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val signingFile = rootProject.file("key.properties")
+val releaseSigning = Properties()
+if (signingFile.isFile) {
+    signingFile.inputStream().use { releaseSigning.load(it) }
+}
+
 android {
+    if (signingFile.isFile) {
+        signingConfigs.create("release") {
+            fun requiredProperty(name: String): String =
+                requireNotNull(releaseSigning.getProperty(name)?.takeIf { it.isNotBlank() }) {
+                    "Missing $name in android/key.properties"
+                }
+
+            storeFile = rootProject.file(requiredProperty("storeFile"))
+            storePassword = requiredProperty("storePassword")
+            keyAlias = requiredProperty("keyAlias")
+            keyPassword = requiredProperty("keyPassword")
+        }
+    }
+
     namespace = "com.example.campusconnect_mobile"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -31,9 +54,8 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Keep local release-mode runs working before a distribution key is configured.
+            signingConfig = signingConfigs.getByName(if (signingFile.isFile) "release" else "debug")
         }
     }
 }
