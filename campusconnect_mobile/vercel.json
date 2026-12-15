@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "/((?!assets/|canvaskit/|icons/)[^.]*)", "dest": "/index.html" }
+  ]
+}
